@@ -1,5 +1,7 @@
+#!/bin/bash
 set -e
-docker build $1 -t rsyslog/rsyslog_dev_base_centos:8 .
+cd "$(dirname "$0")"
+docker build -t rsyslog/rsyslog_dev_base_centos:8 .
 printf "\n\n================== BUILD DONE, NOW TESTING CONTAINER:\n"
 docker run -ti rsyslog/rsyslog_dev_base_centos:8 bash -c  "
 set -e && \
@@ -9,7 +11,3 @@ autoreconf -fi && \
 ./configure \$RSYSLOG_CONFIGURE_OPTIONS --enable-compile-warnings=yes  && \
 make -j4
 "
-if [ $? -eq 0 ]; then
-	printf "\nREADY TO PUSH!\n"
-	printf "\ndocker push rsyslog/rsyslog_dev_base_centos:8\n"
-fi

@@ -1,6 +1,14 @@
 # container for rsyslog development
 # creates the build environment
 FROM	ubuntu:16.04
+# -------------------------------------------------------------------------
+# Nordix CI note (v8.2002.0 rebuild):
+# Removed clickhouse no appropriate version available (tests disabled by default)
+# Switched to archive.apache.org from broken www-us.apache.org
+# Pins the v8.2002.0-era python packages
+# Pins are the newest commit on the project's default branch at or before
+# 2020-07-10, matching the v8.2002.0 CI era
+# -------------------------------------------------------------------------
 ENV	DEBIAN_FRONTEND=noninteractive
 RUN 	apt-get update && \
 	apt-get upgrade -y
@@ -59,19 +67,13 @@ RUN	apt-get install -y \
 RUN     add-apt-repository ppa:adiscon/v8-stable -y && \
 	add-apt-repository ppa:qpid/released -y && \
 	add-apt-repository ppa:ubuntu-toolchain-r/test -y && \
-	echo "deb http://repo.yandex.ru/clickhouse/deb/stable/ main/" > /etc/apt/sources.list.d/clickhouse.list && \
-	apt-key adv --keyserver keyserver.ubuntu.com --recv E0C56BD4 && \
-	echo "deb http://download.opensuse.org/repositories/network:/messaging:/zeromq:/git-draft/xUbuntu_16.04/ ./" > /etc/apt/sources.list.d/0mq.list && \
-	wget -O - http://download.opensuse.org/repositories/network:/messaging:/zeromq:/git-draft/xUbuntu_16.04/Release.key | apt-key add - && \
 	wget -O - https://apt.llvm.org/llvm-snapshot.gpg.key| apt-key add -
 #echo "deb http://apt.llvm.org/xenial/ llvm-toolchain-xenial main" > /etc/apt/sources.list.d/llvm.list && \
 # note: ppa:ubuntu-toolchain-r/test is currently the best repo for gcc-7 we can find...
 
-RUN	apt-get update -y && \
-	apt-get install -y \
-	clickhouse-client \
-	clickhouse-server
-run	apt-get install -y \
+
+RUN	apt-get update -y
+RUN	apt-get install -y \
 	libestr-dev \
 	librelp-dev \
 	libqpid-proton10-dev \
@@ -81,20 +83,13 @@ run	apt-get install -y \
 	gcc-7 \
 	libczmq-dev \
 	liblognorm-dev
-#clang-5.0 \
-#clang-tools-5.0 \
+# note: the opensuse zeromq repo that used to supply czmq is gone, and its
+# modern replacement needs libnorm/libpgm packages that do not exist on ubuntu
+# 16.04 (xenial). xenial's own libczmq-dev (3.0.2) satisfies --enable-imczmq
 
-RUN	pip install pysnmp
-# for clickhouse, the container requires some pre-generated files for TLS. generate them via
-# openssl req -subj "/CN=localhost" -new -newkey rsa:2048 -days 365 -nodes -x509 -keyout clickhouse.server.key -out clickhouse.server.crt
-# openssl dhparam -out clickhouse.dhparam.pem 2048
-COPY	clickhouse.dhparam.pem /etc/clickhouse-server/dhparam.pem
-COPY	clickhouse.server.crt /etc/clickhouse-server/server.crt
-COPY	clickhouse.server.key /etc/clickhouse-server/server.key
-RUN	sed -i 's/<yandex>/<yandex>\n    <core_dump><size_limit>0<\/size_limit><\/core_dump>/g' \
-		/etc/clickhouse-server/config.xml && \
-	sed -i 's/<tcp_port>9000<\/tcp_port>/<tcp_port>9000<\/tcp_port>\n    <https_port>8443<\/https_port>/g' \
-		/etc/clickhouse-server/config.xml
+# xenial ships pip 8, which cannot build the current pysnmp/pysmi releases
+# (they are pyproject.toml-only, no setup.py). Pin the v8.2002.0-era versions.
+RUN	pip install pysnmp==4.4.12 pysmi==0.3.4 pyasn1==0.4.8
 
 WORKDIR	/home/devel
 VOLUME	/rsyslog
@@ -145,25 +140,18 @@ RUN	./setup-system.sh
 RUN	mkdir /local_dep_cache && \
 	wget -nv https://artifacts.elastic.co/downloads/elasticsearch/elasticsearch-5.6.9.tar.gz -O /local_dep_cache/elasticsearch-5.6.9.tar.gz  && \
 	wget -nv https://artifacts.elastic.co/downloads/elasticsearch/elasticsearch-6.0.0.tar.gz -O /local_dep_cache/elasticsearch-6.0.0.tar.gz && \
-	wget -nv https://www-us.apache.org/dist/zookeeper/zookeeper-3.4.14/zookeeper-3.4.14.tar.gz -O /local_dep_cache/zookeeper-3.4.14.tar.gz && \
-	wget -nv http://www-us.apache.org/dist/kafka/2.5.0/kafka_2.12-2.5.0.tgz -O /local_dep_cache/kafka_2.12-2.5.0.tgz
+	wget -nv https://archive.apache.org/dist/zookeeper/zookeeper-3.4.14/zookeeper-3.4.14.tar.gz -O /local_dep_cache/zookeeper-3.4.14.tar.gz && \
+	wget -nv https://archive.apache.org/dist/kafka/2.5.0/kafka_2.12-2.5.0.tgz -O /local_dep_cache/kafka_2.12-2.5.0.tgz
 # tell tests which are the newester versions, so they can be checked without the need
 # to adjust test sources.
 #ENV	ELASTICSEARCH_NEWEST="elasticsearch-6.3.1.tar.gz"
-
-# tell CI env how to handle clickhouse
-RUN	chown root:root /var/lib/clickhouse
-ENV	CLICKHOUSE_START_CMD="sudo -S clickhouse-server --config-file=/etc/clickhouse-server/config.xml" \
-	CLICKHOUSE_STOP_CMD="sudo -S kill $(pidof clickhouse-server)"
 
 # next ENV is specifically for running scan-build - so we do not need to
 # change scripts if at a later time we can move on to a newer version
 ENV SCAN_BUILD=scan-build \
     SCAN_BUILD_CC=clang-5.0
 
-ENV RSYSLOG_CONFIGURE_OPTIONS \
-	--enable-clickhouse \
-	--enable-clickhouse-tests=no \
+ENV RSYSLOG_CONFIGURE_OPTIONS="\
 	--enable-elasticsearch \
 	--enable-elasticsearch-tests \
 	--enable-gnutls \
@@ -238,7 +226,7 @@ ENV RSYSLOG_CONFIGURE_OPTIONS \
 	--enable-usertools \
 	--enable-valgrind \
 	\
-	--enable-testbench
+	--enable-testbench"
 
 WORKDIR /rsyslog
 USER rsyslog

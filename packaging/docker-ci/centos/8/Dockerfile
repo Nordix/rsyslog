@@ -3,11 +3,30 @@
 # Note: this image currently uses in-container git checkouts to
 # build the "rsyslog libraries" - we do not have packages for them
 FROM	centos:8
+# -------------------------------------------------------------------------
+# Nordix CI note (v8.2002.0 rebuild):
+# Stock centos:8 repos no longer resolve. Repoint every repo
+# at the frozen vault.centos.org snapshot
+# EPEL mirrors also dropped EL8, so EPEL is pulled from the
+# Fedora archive below instead of the live epel-release metalink.
+# Switched to archive.apache.org from broken www-us.apache.org
+# Pins are the newest commit on the project's default branch at or before
+# 2020-07-10, matching the v8.2002.0 CI era
+# -------------------------------------------------------------------------
+RUN	sed -i \
+		-e 's|^mirrorlist=|#mirrorlist=|g' \
+		-e 's|^#baseurl=http://mirror.centos.org/\$contentdir/\$releasever|baseurl=https://vault.centos.org/8.5.2111|g' \
+		/etc/yum.repos.d/CentOS-*.repo
 # search for packages that contain <file>: yum whatprovides <file>
 RUN	dnf -y update && \
-	dnf -y install epel-release && \
+	dnf -y install https://archives.fedoraproject.org/pub/archive/epel/8.2/Everything/x86_64/Packages/e/epel-release-8-8.el8.noarch.rpm && \
+	sed -i \
+		-e 's|^metalink=|#metalink=|g' \
+		-e 's|^mirrorlist=|#mirrorlist=|g' \
+		-e 's|^\[epel\]|[epel]\nbaseurl=https://archives.fedoraproject.org/pub/archive/epel/8.2/Everything/$basearch|' \
+		/etc/yum.repos.d/epel.repo && \
 	dnf install -y 'dnf-command(config-manager)' && \
-	dnf config-manager --set-enabled PowerTools && \
+	dnf config-manager --set-enabled powertools && \
 	dnf -y update
 RUN	dnf -y install \
 	autoconf \
@@ -86,8 +105,8 @@ ENV	TCL_LIB_SPEC="-L/usr/lib64 -ltcl8.5" \
 RUN	mkdir /local_dep_cache && \
 	wget -nv https://artifacts.elastic.co/downloads/elasticsearch/elasticsearch-5.6.9.tar.gz -O /local_dep_cache/elasticsearch-5.6.9.tar.gz  && \
 	wget -nv https://artifacts.elastic.co/downloads/elasticsearch/elasticsearch-6.0.0.tar.gz -O /local_dep_cache/elasticsearch-6.0.0.tar.gz && \
-	wget -nv https://www-us.apache.org/dist/zookeeper/zookeeper-3.4.14/zookeeper-3.4.14.tar.gz -O /local_dep_cache/zookeeper-3.4.14.tar.gz && \
-	wget -nv http://www-us.apache.org/dist/kafka/2.5.0/kafka_2.12-2.5.0.tgz -O /local_dep_cache/kafka_2.12-2.5.0.tgz
+	wget -nv https://archive.apache.org/dist/zookeeper/zookeeper-3.4.14/zookeeper-3.4.14.tar.gz -O /local_dep_cache/zookeeper-3.4.14.tar.gz && \
+	wget -nv https://archive.apache.org/dist/kafka/2.5.0/kafka_2.12-2.5.0.tgz -O /local_dep_cache/kafka_2.12-2.5.0.tgz
 # tell tests which are the newester versions, so they can be checked without the need
 # to adjust test sources.
 #ENV	ELASTICSEARCH_NEWEST="elasticsearch-6.3.1.tar.gz"
@@ -154,6 +173,7 @@ RUN	cd helper-projects && \
 RUN	cd helper-projects && \
 	git clone https://github.com/rsyslog/libestr.git && \
 	cd libestr && \
+	git checkout 7921218ced6e && \
 	autoreconf -fi && \
 	./configure --prefix=/usr/local && \
 	make -j4 && \
@@ -166,6 +186,7 @@ RUN	cd helper-projects && \
 RUN	cd helper-projects && \
 	git clone https://github.com/rsyslog/liblogging.git && \
 	cd liblogging && \
+	git checkout 5602f9dacbfc && \
 	autoreconf -fi && \
 	./configure --prefix=/usr --libdir=/usr/lib64 --disable-journal && \
 	make -j4 && \
@@ -178,6 +199,7 @@ RUN	cd helper-projects && \
 RUN	cd helper-projects && \
 	git clone https://github.com/rsyslog/libfastjson.git && \
 	cd libfastjson && \
+	git checkout 9ef2a8535d8a && \
 	autoreconf -fi && \
 	./configure --prefix=/usr --libdir=/usr/lib64 && \
 	make -j4 && \
@@ -190,6 +212,7 @@ RUN	cd helper-projects && \
 RUN	cd helper-projects && \
 	git clone https://github.com/rsyslog/liblognorm.git && \
 	cd liblognorm && \
+	git checkout 530b7f26dd8b && \
 	autoreconf -fi && \
 	./configure --enable-compile-warnings=yes --prefix=/usr/local && \
 	make -j4 && \
@@ -202,6 +225,7 @@ RUN	cd helper-projects && \
 RUN	cd helper-projects && \
 	git clone https://github.com/rsyslog/librelp.git && \
 	cd librelp && \
+	git checkout 819d0e29e913 && \
 	autoreconf -fi && \
 	./configure --prefix=/usr --enable-compile-warnings=yes --libdir=/usr/lib64 && \
 	make -j4 && \
@@ -214,6 +238,7 @@ RUN	cd helper-projects && \
 RUN	cd helper-projects && \
 	git clone https://github.com/guardtime/libksi.git && \
 	cd libksi && \
+	git checkout 99d2fb35c75f && \
 	autoreconf -fvi && \
 	./configure --libdir=/usr/lib64 && \
 	make -j2 && \
@@ -226,6 +251,7 @@ RUN	cd helper-projects && \
 RUN	cd helper-projects && \
 	git clone https://github.com/edenhill/librdkafka && \
 	cd librdkafka && \
+	git checkout 74376f122ed6 && \
 	(unset CFLAGS; ./configure --prefix=/usr --libdir=/usr/lib64 --CFLAGS="-g" ; make -j) && \
 	make install && \
 	cd .. && \
@@ -238,6 +264,7 @@ RUN	cd helper-projects && \
 RUN	cd helper-projects \
 	&& git clone https://github.com/edenhill/kafkacat \
 	&& cd kafkacat \
+	&& git checkout b93a7ac \
 	&& (unset CFLAGS; ./configure --prefix=/usr --CFLAGS="-g" ; make -j2) \
 	&& make install \
 	&& cd .. \
@@ -250,6 +277,7 @@ RUN	cd helper-projects \
 RUN	cd helper-projects && \
 	git clone https://github.com/civetweb/civetweb.git \
 	&& cd civetweb \
+	&& git checkout 5dc09fc9710c \
 	&& (unset CFLAGS; make -j build ; make install-headers ; make install-slib ) \
 	&& cd .. \
 	&& rm -rf civetweb \
@@ -260,7 +288,7 @@ RUN	cd helper-projects && \
 #ENV SCAN_BUILD=scan-build \
 #    SCAN_BUILD_CC=clang-5.0
 
-ENV RSYSLOG_CONFIGURE_OPTIONS \
+ENV RSYSLOG_CONFIGURE_OPTIONS="\
 	--enable-elasticsearch \
 	--enable-elasticsearch-tests \
 	--enable-gnutls \
@@ -329,7 +357,7 @@ ENV RSYSLOG_CONFIGURE_OPTIONS \
 	--enable-usertools \
 	--enable-valgrind \
 	\
-	--enable-testbench
+	--enable-testbench"
 
 # build errors at the moment: --enable-kmsg 
 #	--enable-mmgrok - no package

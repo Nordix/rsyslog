@@ -48,6 +48,7 @@ rm -r codestyle
 # we need Guardtime libksi here, otherwise we cannot check the KSI component
 git clone https://github.com/guardtime/libksi.git
 cd libksi
+git checkout 99d2fb35c75f
 autoreconf -fvi
 ./configure --prefix=/usr
 make -j2
@@ -63,6 +64,7 @@ rm -r libksi
 # we need the latest librdkafka as there as always required updates
 git clone https://github.com/edenhill/librdkafka
 cd librdkafka
+git checkout 74376f122ed6
 (unset CFLAGS; ./configure --prefix=/usr --CFLAGS="-g" ; make -j2)
 make install
 cd ..

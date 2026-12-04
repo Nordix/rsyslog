@@ -5,6 +5,20 @@
 # 1. zypper search
 # 2. scout bin which  # scout need zypper install scout - then call "scout" for usage
 FROM	opensuse/tumbleweed
+# -------------------------------------------------------------------------
+# Nordix CI note (v8.2002.0 rebuild):
+# Tumbleweed is a rolling release with no 2020 archive,
+# so it runs a current toolchain over the v8.2002.0-era source.
+# Renamed packages that changed since 2020
+# Replaced Python 2 packages with their python3 equivalents
+# Switched to archive.apache.org from broken www-us.apache.org
+# mongo-c-driver 1.12.0: strip -Werror from its accept() TRY_COMPILE
+# probe so CMake 4 does not misparse it as -Werror=<category>
+# Some of the pulled c projects: build with -Wno-error=calloc-transposed-args
+# and -Wno-error=unused-but-set-variable a warning GCC 14+ added that the pinned source predates
+# Pins are the newest commit on the project's default branch at or before
+# 2020-07-10, matching the v8.2002.0 CI era
+# -------------------------------------------------------------------------
 RUN 	zypper --non-interactive update
 RUN	zypper --non-interactive install \
 	autoconf \
@@ -35,19 +49,17 @@ RUN	zypper --non-interactive install \
 	libnet-devel \
 	libopenssl-devel \
 	libpcap-devel \
-	libqpid-proton10 \
+	libqpid-proton11 \
 	libtool \
 	libuuid-devel \
 	make \
 	net-snmp-devel \
-	pcre-devel \
+	pcre2-devel \
 	postgresql-devel \
 	python3-docutils \
-	python-devel \
-	python-docutils \
-	python-sphinx \
-	python2-pysnmp \
-	qpid-proton \
+	python3-devel \
+	python3-Sphinx \
+	python3-pysnmp \
 	qpid-proton-devel \
 	sudo \
 	systemd-devel \
@@ -113,8 +125,8 @@ ENV	PKG_CONFIG_PATH=/usr/lib/pkgconfig \
 RUN	mkdir /local_dep_cache && \
 	wget -nv https://artifacts.elastic.co/downloads/elasticsearch/elasticsearch-5.6.9.tar.gz -O /local_dep_cache/elasticsearch-5.6.9.tar.gz  && \
 	wget -nv https://artifacts.elastic.co/downloads/elasticsearch/elasticsearch-6.0.0.tar.gz -O /local_dep_cache/elasticsearch-6.0.0.tar.gz && \
-	wget -nv https://www-us.apache.org/dist/zookeeper/zookeeper-3.4.14/zookeeper-3.4.14.tar.gz -O /local_dep_cache/zookeeper-3.4.14.tar.gz && \
-	wget -nv http://www-us.apache.org/dist/kafka/2.5.0/kafka_2.12-2.5.0.tgz -O /local_dep_cache/kafka_2.12-2.5.0.tgz
+	wget -nv https://archive.apache.org/dist/zookeeper/zookeeper-3.4.14/zookeeper-3.4.14.tar.gz -O /local_dep_cache/zookeeper-3.4.14.tar.gz && \
+	wget -nv https://archive.apache.org/dist/kafka/2.5.0/kafka_2.12-2.5.0.tgz -O /local_dep_cache/kafka_2.12-2.5.0.tgz
 # tell tests which are the newester versions, so they can be checked without the need
 # to adjust test sources.
 #ENV	ELASTICSEARCH_NEWEST="elasticsearch-6.3.1.tar.gz"
@@ -138,6 +150,7 @@ RUN	cd helper-projects && \
 RUN	cd helper-projects && \
 	git clone https://github.com/guardtime/libksi.git && \
 	cd libksi && \
+	git checkout 99d2fb35c75f && \
 	autoreconf -fvi && \
 	./configure --libdir=/usr/lib64 && \
 	make -j2 && \
@@ -150,6 +163,7 @@ RUN	cd helper-projects && \
 RUN	cd helper-projects && \
 	git clone https://github.com/edenhill/librdkafka && \
 	cd librdkafka && \
+	git checkout 74376f122ed6 && \
 	(unset CFLAGS; ./configure --prefix=/usr --libdir=/usr/lib64 --CFLAGS="-g" ; make -j) && \
 	make install && \
 	cd .. && \
@@ -157,12 +171,14 @@ RUN	cd helper-projects && \
 # uninstall (in case the user wants to go back to system-default)
 	cd ..
 
+ENV CMAKE_POLICY_VERSION_MINIMUM=3.5
 # libmongoc is unfortunately not available on openSuse - later?
 RUN	cd helper-projects && \
 	wget -nv https://github.com/mongodb/mongo-c-driver/releases/download/1.12.0/mongo-c-driver-1.12.0.tar.gz && \
 	tar xzf mongo-c-driver-1.12.0.tar.gz && \
 	cd mongo-c-driver-1.12.0 && \
 	mkdir cmake-build && \
+	sed -i "s|\"-Werror -DCMAKE_CXX_LINK_EXECUTABLE=|\"-DCMAKE_CXX_LINK_EXECUTABLE=|" src/libmongoc/CMakeLists.txt && \
 	cmake -DENABLE_AUTOMATIC_INIT_AND_CLEANUP=OFF && \
 	make -j4 && \
 	make install && \
@@ -189,6 +205,7 @@ ENV	RSYSLOG_DEP_VERSION=2018-07-22
 RUN	cd helper-projects && \
 	git clone https://github.com/rsyslog/liblogging.git && \
 	cd liblogging && \
+	git checkout 5602f9dacbfc && \
 	autoreconf -fi && \
 	./configure --prefix=/usr --libdir=/usr/lib64 --disable-journal && \
 	make -j4 && \
@@ -201,8 +218,9 @@ RUN	cd helper-projects && \
 RUN	cd helper-projects && \
 	git clone https://github.com/rsyslog/libfastjson.git && \
 	cd libfastjson && \
+	git checkout 9ef2a8535d8a && \
 	autoreconf -fi && \
-	./configure --prefix=/usr --libdir=/usr/lib64 && \
+	./configure --prefix=/usr --libdir=/usr/lib64 CFLAGS="-g -O2 -Wno-error=calloc-transposed-args" && \
 	make -j4 && \
 	make install && \
 	cd .. && \
@@ -213,8 +231,9 @@ RUN	cd helper-projects && \
 RUN	cd helper-projects && \
 	git clone https://github.com/rsyslog/liblognorm.git && \
 	cd liblognorm && \
+	git checkout 530b7f26dd8b && \
 	autoreconf -fi && \
-	./configure --prefix=/usr --libdir=/usr/lib64 && \
+	./configure --prefix=/usr --libdir=/usr/lib64  CFLAGS="-g -O2 -Wno-error=unused-but-set-variable=" && \
 	make -j4 && \
 	make install && \
 	cd .. && \
@@ -225,6 +244,7 @@ RUN	cd helper-projects && \
 RUN	cd helper-projects && \
 	git clone https://github.com/rsyslog/librelp.git && \
 	cd librelp && \
+	git checkout 819d0e29e913 && \
 	autoreconf -fi && \
 	./configure --prefix=/usr --enable-compile-warnings=yes --libdir=/usr/lib64 && \
 	make -j4 && \
@@ -246,7 +266,7 @@ ENV	SCAN_BUILD=scan-build \
 ENV	TCL_LIB_SPEC="-L/usr/lib64 -ltcl8.6" \
 	TCL_INCLUDE_SPEC=-I/usr/include
 
-ENV RSYSLOG_CONFIGURE_OPTIONS \
+ENV RSYSLOG_CONFIGURE_OPTIONS="\
 	--enable-elasticsearch \
 	--enable-elasticsearch-tests \
 	--enable-gnutls \
@@ -315,7 +335,7 @@ ENV RSYSLOG_CONFIGURE_OPTIONS \
 	--enable-kmsg \
 	--enable-ommongodb \
 	\
-	--enable-testbench
+	--enable-testbench"
 
 # module needs fixes:
 #	--enable-mmgrok

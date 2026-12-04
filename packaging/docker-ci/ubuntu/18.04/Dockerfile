@@ -1,6 +1,13 @@
 # container for rsyslog development
 # creates the build environment
 FROM	ubuntu:18.04
+# -------------------------------------------------------------------------
+# Nordix CI note (v8.2002.0 rebuild):
+# Removed clickhouse no appropriate version available (tests disabled by default)
+# Switched to archive.apache.org from broken www-us.apache.org
+# Pins are the newest commit on the project's default branch at or before
+# 2020-07-10, matching the v8.2002.0 CI era 
+# -------------------------------------------------------------------------
 ENV	DEBIAN_FRONTEND=noninteractive
 RUN 	apt-get update && \
 	apt-get upgrade -y && \
@@ -82,14 +89,6 @@ RUN	apt-get update -y && \
 	libqpid-proton8-dev \
 	tcl-dev \
 	libsodium-dev
-# clickhouse
-RUN	echo "deb http://repo.yandex.ru/clickhouse/deb/stable/ main/" > /etc/apt/sources.list.d/clickhouse.list && \
-	apt-key adv --keyserver keyserver.ubuntu.com --recv E0C56BD4 && \
- 	add-apt-repository ppa:adiscon/v8-stable -y && \
-	apt-get update -y && \
-	apt-get install -y  \
-	clickhouse-client \
-	clickhouse-server
 # clang devel version
 RUN	echo "deb http://apt.llvm.org/bionic/ llvm-toolchain-bionic-8 main" > /etc/apt/sources.list.d/llvm8.list && \
 	echo "deb-src http://apt.llvm.org/bionic/ llvm-toolchain-bionic-8 main" >> /etc/apt/sources.list.d/llvm8.list && \
@@ -106,24 +105,13 @@ RUN	echo "deb http://apt.llvm.org/bionic/ llvm-toolchain-bionic-8 main" > /etc/a
 RUN	mkdir /local_dep_cache && \
 	wget -nv https://artifacts.elastic.co/downloads/elasticsearch/elasticsearch-5.6.9.tar.gz -O /local_dep_cache/elasticsearch-5.6.9.tar.gz && \
 	wget -nv https://artifacts.elastic.co/downloads/elasticsearch/elasticsearch-6.0.0.tar.gz -O /local_dep_cache/elasticsearch-6.0.0.tar.gz && \
-	wget -nv https://www-us.apache.org/dist/zookeeper/zookeeper-3.4.14/zookeeper-3.4.14.tar.gz -O /local_dep_cache/zookeeper-3.4.14.tar.gz && \
-	wget -nv http://www-us.apache.org/dist/kafka/2.5.0/kafka_2.12-2.5.0.tgz -O /local_dep_cache/kafka_2.12-2.5.0.tgz
+	wget -nv https://archive.apache.org/dist/zookeeper/zookeeper-3.4.14/zookeeper-3.4.14.tar.gz -O /local_dep_cache/zookeeper-3.4.14.tar.gz && \
+	wget -nv https://archive.apache.org/dist/kafka/2.5.0/kafka_2.12-2.5.0.tgz -O /local_dep_cache/kafka_2.12-2.5.0.tgz
 
 # tell tests which are the newester versions, so they can be checked without the need
 # to adjust test sources.
 #ENV	ELASTICSEARCH_NEWEST="elasticsearch-6.3.1.tar.gz"
 
-
-# for clickhouse, the container requires some pre-generated files for TLS. generate them via
-# openssl req -subj "/CN=localhost" -new -newkey rsa:2048 -days 365 -nodes -x509 -keyout clickhouse.server.key -out clickhouse.server.crt
-# openssl dhparam -out clickhouse.dhparam.pem 2048
-COPY	clickhouse.dhparam.pem /etc/clickhouse-server/dhparam.pem
-COPY	clickhouse.server.crt /etc/clickhouse-server/server.crt
-COPY	clickhouse.server.key /etc/clickhouse-server/server.key
-RUN	sed -i 's/<yandex>/<yandex>\n    <core_dump><size_limit>0<\/size_limit><\/core_dump>/g' \
-		/etc/clickhouse-server/config.xml && \
-	sed -i 's/<tcp_port>9000<\/tcp_port>/<tcp_port>9000<\/tcp_port>\n    <https_port>8443<\/https_port>/g' \
-		/etc/clickhouse-server/config.xml
 
 WORKDIR	/home/devel
 VOLUME	/rsyslog
@@ -170,11 +158,6 @@ RUN	mkdir -p /var/run/mysqld && \
 ENV	MYSQLD_START_CMD="sudo mysqld_safe" \
         MYSQLD_STOP_CMD="sudo kill $(sudo cat /var/run/mysqld/mysqld.pid)"
 
-# and so does clickhouse
-RUN	chown root:root /var/lib/clickhouse
-ENV	CLICKHOUSE_START_CMD="sudo clickhouse-server --config-file=/etc/clickhouse-server/config.xml" \
-	CLICKHOUSE_STOP_CMD="sudo kill $(pidof clickhouse-server)"
-
 ADD	setup-system.sh setup-system.sh
 ENV	PKG_CONFIG_PATH=/usr/local/lib/pkgconfig \
 	LD_LIBRARY_PATH=/usr/local/lib \
@@ -189,6 +172,7 @@ RUN	./setup-system.sh
 RUN	cd helper-projects \
 	&& git clone https://github.com/edenhill/kafkacat \
 	&& cd kafkacat \
+	&& git checkout b93a7ac \
 	&& (unset CFLAGS; ./configure --prefix=/usr --CFLAGS="-g" ; make -j2) \
 	&& make install \
 	&& cd ..
@@ -199,6 +183,7 @@ RUN	cd helper-projects \
 RUN	cd helper-projects && \
 	git clone https://github.com/civetweb/civetweb.git \
 	&& cd civetweb \
+	&& git checkout 5dc09fc9710c \
 	&& (unset CFLAGS; make -j build ; make install-headers ; make install-slib ) \
 	&& cd .. \
 	&& rm -rf civetweb
@@ -211,9 +196,7 @@ ENV	SCAN_BUILD=scan-build \
 	SCAN_BUILD_CC=clang-8 \
 	ASAN_SYMBOLIZER_PATH=/usr/lib/llvm-8/bin/llvm-symbolizer
 
-ENV RSYSLOG_CONFIGURE_OPTIONS \
-	--enable-clickhouse \
-	--enable-clickhouse-tests \
+ENV RSYSLOG_CONFIGURE_OPTIONS="\
 	--enable-elasticsearch \
 	--enable-elasticsearch-tests \
 	--enable-gnutls \
@@ -289,7 +272,7 @@ ENV RSYSLOG_CONFIGURE_OPTIONS \
 	--enable-valgrind \
 	\
 	--enable-compile-warning=error \
-	--enable-testbench
+	--enable-testbench"
 
 # module needs fixes: --enable-kmsg
 # --enable-imdocker-tests is not supported as it needs to run on docker HOST

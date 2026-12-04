@@ -9,6 +9,7 @@ FROM	centos:7
 # at the frozen vault.centos.org snapshot
 # EPEL mirrors also dropped EL7, so EPEL is pulled from the
 # Fedora archive below instead of the live epel-release metalink.
+# Switched to archive.apache.org from broken www-us.apache.org
 # Pins are the newest commit on the project's default branch at or before
 # 2020-07-10, matching the v8.2002.0 CI era
 # -------------------------------------------------------------------------
@@ -152,9 +153,6 @@ RUN	echo 'user1001:x:1001:1001::/home/rsyslog:/bin/bash' >> /etc/passwd && \
 	echo "user1008 ALL=(ALL) NOPASSWD:ALL" >> /etc/sudoers && \
 	echo "user1009 ALL=(ALL) NOPASSWD:ALL" >> /etc/sudoers && \
 	echo "user1010 ALL=(ALL) NOPASSWD:ALL" >> /etc/sudoers
-	# Never used so commenting out
-	# ADD setup-system.sh setup-system.sh
-	# ADD common/setup-projects.sh setup-projects.sh
 	ENV	PKG_CONFIG_PATH=/usr/local/lib/pkgconfig \
 	LD_LIBRARY_PATH=/usr/local/lib \
 	LIBDIR_PATH=/usr/lib64
@@ -294,7 +292,7 @@ RUN	cd helper-projects && \
 #ENV SCAN_BUILD=scan-build \
 #    SCAN_BUILD_CC=clang-5.0
 
-ENV RSYSLOG_CONFIGURE_OPTIONS \
+ENV RSYSLOG_CONFIGURE_OPTIONS="\
 	--enable-elasticsearch \
 	--enable-elasticsearch-tests \
 	--enable-gnutls \
@@ -364,7 +362,7 @@ ENV RSYSLOG_CONFIGURE_OPTIONS \
 	--enable-usertools \
 	--enable-valgrind \
 	\
-	--enable-testbench
+	--enable-testbench"
 
 # build errors at the moment: --enable-kmsg 
 #	--enable-mmgrok - no package

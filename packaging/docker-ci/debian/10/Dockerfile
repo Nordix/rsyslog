@@ -2,6 +2,22 @@
 # creates the build environment
 FROM	debian:10
 ENV	DEBIAN_FRONTEND=noninteractive
+# -------------------------------------------------------------------------
+# Nordix CI note (v8.2002.0 rebuild):
+# Buster is EOL and no longer served from deb.debian.org / security.debian.org.
+# Repoint every source at archive.debian.org and disable the Valid-Until check,
+# since the archived Release files are long past their expiry date.
+# Switched to archive.apache.org from broken www-us.apache.org
+# Pins are the newest commit on the project's default branch at or before
+# 2020-07-10, matching the v8.2002.0 CI era 
+# -------------------------------------------------------------------------
+RUN	sed -i \
+		-e 's|http://deb.debian.org/debian-security|http://archive.debian.org/debian-security|g' \
+		-e 's|http://security.debian.org/debian-security|http://archive.debian.org/debian-security|g' \
+		-e 's|http://security.debian.org|http://archive.debian.org/debian-security|g' \
+		-e 's|http://deb.debian.org/debian|http://archive.debian.org/debian|g' \
+		/etc/apt/sources.list && \
+	echo 'Acquire::Check-Valid-Until "false";' > /etc/apt/apt.conf.d/10-no-check-valid-until
 RUN 	apt-get update && \
 	apt-get upgrade -y
 RUN	apt-get install -y \
@@ -89,8 +105,8 @@ ENV	PKG_CONFIG_PATH=/usr/lib64/pkgconfig \
 RUN	mkdir /local_dep_cache && \
 	wget -nv https://artifacts.elastic.co/downloads/elasticsearch/elasticsearch-5.6.9.tar.gz -O /local_dep_cache/elasticsearch-5.6.9.tar.gz  && \
 	wget -nv https://artifacts.elastic.co/downloads/elasticsearch/elasticsearch-6.0.0.tar.gz -O /local_dep_cache/elasticsearch-6.0.0.tar.gz && \
-	wget -nv https://www-us.apache.org/dist/zookeeper/zookeeper-3.4.14/zookeeper-3.4.14.tar.gz -O /local_dep_cache/zookeeper-3.4.14.tar.gz && \
-	wget -nv http://www-us.apache.org/dist/kafka/2.2.0/kafka_2.12-2.2.0.tgz -O /local_dep_cache/kafka_2.12-2.2.0.tgz
+	wget -nv https://archive.apache.org/dist/zookeeper/zookeeper-3.4.14/zookeeper-3.4.14.tar.gz -O /local_dep_cache/zookeeper-3.4.14.tar.gz && \
+	wget -nv https://archive.apache.org/dist/kafka/2.2.0/kafka_2.12-2.2.0.tgz -O /local_dep_cache/kafka_2.12-2.2.0.tgz
 # tell tests which are the newester versions, so they can be checked without the need
 # to adjust test sources.
 #ENV	ELASTICSEARCH_NEWEST="elasticsearch-6.3.1.tar.gz"
@@ -114,6 +130,7 @@ RUN	cd helper-projects && \
 RUN	cd helper-projects && \
 	git clone https://github.com/guardtime/libksi.git && \
 	cd libksi && \
+	git checkout 99d2fb35c75f && \
 	autoreconf -fvi && \
 	./configure --libdir=/usr/lib64 && \
 	make -j && \
@@ -168,6 +185,7 @@ ENV	RSYSLOG_DEP_VERSION=2018-09-16
 RUN	cd helper-projects && \
 	git clone https://github.com/rsyslog/liblogging.git && \
 	cd liblogging && \
+	git checkout 5602f9dacbfc && \
 	autoreconf -fi && \
 	./configure --prefix=/usr --libdir=/usr/lib64 --disable-journal && \
 	make -j && \
@@ -180,6 +198,7 @@ RUN	cd helper-projects && \
 RUN	cd helper-projects && \
 	git clone https://github.com/rsyslog/libfastjson.git && \
 	cd libfastjson && \
+	git checkout 9ef2a8535d8a && \
 	autoreconf -fi && \
 	./configure --prefix=/usr --libdir=/usr/lib64 && \
 	make -j && \
@@ -192,6 +211,7 @@ RUN	cd helper-projects && \
 RUN	cd helper-projects && \
 	git clone https://github.com/rsyslog/liblognorm.git && \
 	cd liblognorm && \
+	git checkout 530b7f26dd8b && \
 	autoreconf -fi && \
 	./configure --prefix=/usr --libdir=/usr/lib64 && \
 	make -j && \
@@ -204,6 +224,7 @@ RUN	cd helper-projects && \
 RUN	cd helper-projects && \
 	git clone https://github.com/rsyslog/librelp.git && \
 	cd librelp && \
+	git checkout 819d0e29e913 && \
 	autoreconf -fi && \
 	./configure --prefix=/usr --enable-compile-warnings=yes --libdir=/usr/lib64 && \
 	make -j && \
@@ -217,7 +238,7 @@ RUN	cd helper-projects && \
 ENV SCAN_BUILD=scan-build \
     SCAN_BUILD_CC=clang-5.0
 
-ENV RSYSLOG_CONFIGURE_OPTIONS \
+ENV RSYSLOG_CONFIGURE_OPTIONS="\
 	--enable-elasticsearch \
 	--enable-elasticsearch-tests \
 	--enable-gnutls \
@@ -286,7 +307,7 @@ ENV RSYSLOG_CONFIGURE_OPTIONS \
 	--enable-usertools \
 	--enable-valgrind \
 	\
-	--enable-testbench
+	--enable-testbench"
 
 RUN	echo merge me up \
 	&& groupadd -g 999 rsyslog999 \
