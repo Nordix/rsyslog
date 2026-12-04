@@ -10,7 +10,11 @@ module(	load="../plugins/imrelp/.libs/imrelp"
 	tls.tlslib="openssl")
 # then SENDER sends to this port (not tcpflood!)
 input(	type="imrelp" port="'$PORT_RCVR'" tls="on"
-	tls.tlscfgcmd="Protocol=ALL,-SSLv2,-SSLv3,-TLSv1,-TLSv1.2" 
+	tls.tlscfgcmd="Protocol=ALL,-SSLv2,-SSLv3,-TLSv1,-TLSv1.2
+CipherString=ECDHE-RSA-AES256-GCM-SHA384
+Protocol=ALL,-SSLv2,-SSLv3,-TLSv1,-TLSv1.2,-TLSv1.3
+MinProtocol=TLSv1.2
+MaxProtocol=TLSv1.2" 
 	)
 
 $template outfmt,"%msg:F,58:2%\n"
@@ -22,7 +26,11 @@ export RSYSLOG_DEBUGLOG="$RSYSLOG_DYNNAME.sender.debuglog"
 generate_conf 2
 add_conf '
 module(	load="../plugins/omrelp/.libs/omrelp" 
-	tls.tlslib="openssl")
+	tls.tlscfgcmd="Protocol=ALL,-SSLv2,-SSLv3,-TLSv1.1,-TLSv1.2
+CipherString=DHE-RSA-AES256-SHA
+Protocol=ALL,-SSLv2,-SSLv3,-TLSv1.1,-TLSv1.2,-TLSv1.3
+MinProtocol=TLSv1.1
+MaxProtocol=TLSv1.1" )
 
 action(	type="omrelp" target="127.0.0.1" port="'$PORT_RCVR'" tls="on"
 	tls.tlscfgcmd="Protocol=-ALL,TLSv1.2" )
@@ -52,8 +60,13 @@ else
 		echo "SKIP: OpenSSL Version too old"
 		skip_test
 	else
+	# Fix Broken tests
+    
+    # Fix broken tests using commits:
+    # - https://github.com/rsyslog/rsyslog/commit/b93a3dbe63091676831c38db0272908899f4def0
+    # - https://github.com/rsyslog/rsyslog/commit/b0b6320c2a34bf46f3125c2145962ab8114a0091
 		# Kindly check for a failed session
-		content_check "librelp error 10031" $RSYSLOG_DEBUGLOG
+		content_check "librelp: generic error: ecode 10031" $RSYSLOG_DEBUGLOG
 	#	content_check "OpenSSL Error Stack:"
 	fi
 fi
