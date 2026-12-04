@@ -66,6 +66,12 @@ jobs:
               ;;
           esac
 
+      - name: lower ASLR entropy for ThreadSanitizer
+        # sanitized binaries abort at startup ("cannot run C compiled
+        # programs" during configure) this fixes that
+        if: ${{ matrix.config == 'ubuntu_18_tsan' }}
+        run: sudo sysctl -w vm.mmap_rnd_bits=28
+
       - name: run container CI pipeline
         run: |
           chmod -R go+rw .
@@ -129,7 +135,8 @@ jobs:
                         --disable-libfaketime --without-valgrind-testbench --disable-valgrind"
               ;;
           esac
-          devtools/devcontainer.sh --rm devtools/run-ci.sh
+          # add a timeout
+          timeout --kill-after=1m 45m devtools/devcontainer.sh --rm devtools/run-ci.sh
 
       - name: show error logs (if we errored)
         if: ${{ failure() || cancelled() }}

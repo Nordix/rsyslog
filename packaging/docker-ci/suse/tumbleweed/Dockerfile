@@ -201,11 +201,11 @@ ENV	RSYSLOG_DEP_VERSION=2018-07-22
 #	rm -r libestr && \
 #	cd ..
 
-# liblogging
+# liblogging v1.0.7
 RUN	cd helper-projects && \
 	git clone https://github.com/rsyslog/liblogging.git && \
 	cd liblogging && \
-	git checkout 5602f9dacbfc && \
+	git checkout 11f0fb1de855b7047c7b7f1977c8e5a910afdcc5 && \
 	autoreconf -fi && \
 	./configure --prefix=/usr --libdir=/usr/lib64 --disable-journal && \
 	make -j4 && \
@@ -240,11 +240,11 @@ RUN	cd helper-projects && \
 	rm -r liblognorm && \
 	cd ..
 
-# librelp
+# librelp v1.11.0
 RUN	cd helper-projects && \
 	git clone https://github.com/rsyslog/librelp.git && \
 	cd librelp && \
-	git checkout 819d0e29e913 && \
+	git checkout b421f56d9ee31a966058d23bd23c966221c91396 && \
 	autoreconf -fi && \
 	./configure --prefix=/usr --enable-compile-warnings=yes --libdir=/usr/lib64 && \
 	make -j4 && \

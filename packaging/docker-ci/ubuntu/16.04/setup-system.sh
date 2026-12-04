@@ -15,10 +15,10 @@ mv stylecheck /usr/bin/rsyslog_stylecheck
 cd ..
 rm -r codestyle
 
-# we need Guardtime libksi here, otherwise we cannot check the KSI component
+# we need Guardtime libksi v3.21.3075 here, otherwise we cannot check the KSI component
 git clone https://github.com/guardtime/libksi.git
 cd libksi
-git checkout 99d2fb35c75f
+git checkout 82f6cc39a0d999febebb82bf5955e5e87ee0b2ac
 autoreconf -fvi
 ./configure --prefix=/usr
 make -j2
@@ -31,10 +31,10 @@ rm -r libksi
 # - seldomly used
 # - quickly installed when required (no build process)
 
-# we need the latest librdkafka as there as always required updates
+# we need the latest librdkafka (v1.5.0 at the time) as there as always required updates
 git clone https://github.com/edenhill/librdkafka
 cd librdkafka
-git checkout 74376f122ed6
+git checkout 39796d359898c07ea422849e6d7cd34cd13ec466
 (unset CFLAGS; ./configure --prefix=/usr --CFLAGS="-g" ; make -j2)
 make install
 cd ..

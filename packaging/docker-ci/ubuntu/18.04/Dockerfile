@@ -168,22 +168,22 @@ ENV	PKG_CONFIG_PATH=/usr/local/lib/pkgconfig \
 RUN	./setup-system.sh
 
 # other manual installs
-# kafkacat
+# kafkacat 1.6.0
 RUN	cd helper-projects \
 	&& git clone https://github.com/edenhill/kafkacat \
 	&& cd kafkacat \
-	&& git checkout b93a7ac \
+	&& git checkout 3cd845bf782296b3e8eb382020173782281746d2 \
 	&& (unset CFLAGS; ./configure --prefix=/usr --CFLAGS="-g" ; make -j2) \
 	&& make install \
 	&& cd ..
 # Note: we do NOT delete the source as we may need it to
 # uninstall (in case the user wants to go back to system-default)
 
-# we need civetweb, as there are no packages for it
+# we need civetweb (v1.13), as there are no packages for it
 RUN	cd helper-projects && \
 	git clone https://github.com/civetweb/civetweb.git \
 	&& cd civetweb \
-	&& git checkout 5dc09fc9710c \
+	&& git checkout 8e243456965c9be5212cb96519da69cd54550e3d \
 	&& (unset CFLAGS; make -j build ; make install-headers ; make install-slib ) \
 	&& cd .. \
 	&& rm -rf civetweb

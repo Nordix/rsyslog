@@ -433,7 +433,16 @@ int openConnections(void)
 #	elif defined(ENABLE_GNUTLS)
 	sessArray = calloc(numConnections, sizeof(gnutls_session_t));
 #	endif
-	sockArray = calloc(numConnections, sizeof(int));
+	// https://github.com/rsyslog/rsyslog/pull/6411/changes
+	sockArray = malloc(numConnections * sizeof(int));
+    if (sockArray == NULL) {
+        fprintf(stderr, "tcpflood: could not allocate sockArray, OOM.\n");
+        return 1;
+    }
+    /* use for loop based init for portability - no time critical code */
+    for (i = 0; i < numConnections; ++i) {
+        sockArray[i] = -1;
+    }
 	#ifdef ENABLE_RELP
 	if(transport == TP_RELP_PLAIN || transport == TP_RELP_TLS)
 		relpCltArray = calloc(numConnections, sizeof(relpClt_t*));

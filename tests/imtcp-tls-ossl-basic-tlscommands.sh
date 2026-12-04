@@ -37,9 +37,16 @@ then
 	echo "SKIP: OpenSSL Version too old"
 	skip_test
 else
-	# Kindly check for a failed session
-	content_check "SSL_ERROR_SSL"
-	content_check "OpenSSL Error Stack:"
+	# https://github.com/rsyslog/rsyslog/commit/9428a9f666576be566c43340cd2827ea7de7dc12
+	if content_check --check-only "SSL_ERROR_SYSCALL"
+	then
+		# Found SSL_ERROR_SYSCALL errorcode, no further check needed
+		exit_test
+	else
+		# Check for a SSL_ERROR_SSL error code
+		content_check "SSL_ERROR_SSL"
+		content_check "OpenSSL Error Stack:"
+	fi
 fi
 
 exit_test
