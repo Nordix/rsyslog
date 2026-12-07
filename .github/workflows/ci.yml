@@ -32,7 +32,7 @@ jobs:
       # When set to true, cancel all in-progress jobs if any matrix job fails.
       fail-fast: false
       matrix:
-        config: [centos_7, centos_8, debian_10, ubuntu_16, ubuntu_18_san, ubuntu_18_tsan, suse_tumbleweed]
+        config: [centos_7, centos_8, debian_10, ubuntu_16, ubuntu_18_san, ubuntu_18_tsan, suse_leap_15_2]
 
     steps:
       - name: git checkout project
@@ -52,8 +52,8 @@ jobs:
           'debian_10')
               packaging/docker-ci/debian/10/build.sh rsyslog/rsyslog_dev_base_debian:10
               ;;
-          'suse_tumbleweed')
-              packaging/docker-ci/suse/tumbleweed/build.sh rsyslog/rsyslog_dev_base_suse:tumbleweed
+          'suse_leap_15_2')
+              packaging/docker-ci/suse/leap-15.2/build.sh rsyslog/rsyslog_dev_base_suse:leap15.2
               ;;
           'ubuntu_16')
               packaging/docker-ci/ubuntu/16.04/build.sh rsyslog/rsyslog_dev_base_ubuntu:16.04
@@ -99,8 +99,8 @@ jobs:
               export RSYSLOG_CONFIGURE_OPTIONS_EXTRA="--disable-elasticsearch-tests --disable-kafka-tests \
                             --without-valgrind-testbench"
               ;;
-          'suse_tumbleweed')
-              export RSYSLOG_DEV_CONTAINER='rsyslog/rsyslog_dev_base_suse:tumbleweed'
+          'suse_leap_15_2')
+              export RSYSLOG_DEV_CONTAINER='rsyslog/rsyslog_dev_base_suse:leap15.2'
               export RSYSLOG_CONFIGURE_OPTIONS_EXTRA="--disable-elasticsearch-tests --disable-kafka-tests"
               ;;
           'ubuntu_16')

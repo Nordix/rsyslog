@@ -4,18 +4,27 @@
 # note: czmq OBS link: https://build.opensuse.org/package/show/network:messaging:zeromq:release-stable/czmq
 # 1. zypper search
 # 2. scout bin which  # scout need zypper install scout - then call "scout" for usage
-FROM	opensuse/tumbleweed
+FROM	opensuse/leap:15.2
 # -------------------------------------------------------------------------
 # Nordix CI note (v8.2002.0 rebuild):
-# Tumbleweed is a rolling release with no 2020 archive,
-# so it runs a current toolchain over the v8.2002.0-era source.
-# Renamed packages that changed since 2020
+# Leap 15.2 is a fixed release from mid-2020, so its toolchain and
+# packages line up closely with the v8.2002.0-era source. It is EOL, but
+# its repos are still served; refresh emits an expired-signing-key warning
+# that is safe to ignore.
+# Package names differ from Tumbleweed:
+#   - libmysqlclient-devel -> libmariadb-devel (provides libmysqlclient-devel)
+#   - libqpid-proton11     -> libqpid-proton10
+#   - vi                   -> vim
+# czmq, czmq-devel and openpgm-devel ship in the Leap 15.2 base OSS repo,
+# so the external zeromq release-stable repo (which has no Leap 15.2 build)
+# is no longer added.
 # Replaced Python 2 packages with their python3 equivalents
 # Switched to archive.apache.org from broken www-us.apache.org
 # mongo-c-driver 1.12.0: strip -Werror from its accept() TRY_COMPILE
 # probe so CMake 4 does not misparse it as -Werror=<category>
-# Some of the pulled c projects: build with -Wno-error=calloc-transposed-args
-# and -Wno-error=unused-but-set-variable a warning GCC 14+ added that the pinned source predates
+# Leap 15.2 ships the 2020-era GCC 7 toolchain, so the GCC 14+ warning
+# workarounds the rolling image needed (-Wno-error=calloc-transposed-args,
+# -Wno-error=unused-but-set-variable) are dropped; GCC 7 rejects those flags.
 # Pins are the newest commit on the project's default branch at or before
 # 2020-07-10, matching the v8.2002.0 CI era
 # -------------------------------------------------------------------------
@@ -45,11 +54,11 @@ RUN	zypper --non-interactive install \
 	libgcrypt-devel \
 	libgnutls-devel \
 	libmaxminddb-devel \
-	libmysqlclient-devel \
+	libmariadb-devel \
 	libnet-devel \
 	libopenssl-devel \
 	libpcap-devel \
-	libqpid-proton11 \
+	libqpid-proton10 \
 	libtool \
 	libuuid-devel \
 	make \
@@ -66,13 +75,10 @@ RUN	zypper --non-interactive install \
 	tcl-devel \
 	util-linux-systemd \
 	valgrind \
-	vi \
+	vim \
 	wget \
 	which \
-	zlib-devel
-RUN	zypper --non-interactive addrepo https://download.opensuse.org/repositories/network:messaging:zeromq:release-stable/openSUSE_Tumbleweed/network:messaging:zeromq:release-stable.repo && \
-	zypper --non-interactive --gpg-auto-import-keys refresh && \
-	zypper --non-interactive install \
+	zlib-devel \
 	openpgm-devel \
 	czmq \
 	czmq-devel
@@ -220,7 +226,7 @@ RUN	cd helper-projects && \
 	cd libfastjson && \
 	git checkout 9ef2a8535d8a && \
 	autoreconf -fi && \
-	./configure --prefix=/usr --libdir=/usr/lib64 CFLAGS="-g -O2 -Wno-error=calloc-transposed-args" && \
+	./configure --prefix=/usr --libdir=/usr/lib64 CFLAGS="-g -O2" && \
 	make -j4 && \
 	make install && \
 	cd .. && \
@@ -233,7 +239,7 @@ RUN	cd helper-projects && \
 	cd liblognorm && \
 	git checkout 530b7f26dd8b && \
 	autoreconf -fi && \
-	./configure --prefix=/usr --libdir=/usr/lib64  CFLAGS="-g -O2 -Wno-error=unused-but-set-variable=" && \
+	./configure --prefix=/usr --libdir=/usr/lib64  CFLAGS="-g -O2" && \
 	make -j4 && \
 	make install && \
 	cd .. && \
