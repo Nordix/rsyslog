@@ -388,6 +388,44 @@ wait_file_exists() {
 	done
 }
 
+# https://github.com/rsyslog/rsyslog/commit/bef61a64ef99b5622f7688c6ff2ba7d438ebf14d
+wait_file_exists_for_process() {
+	local file="$1"
+	local pid="$2"
+	local timeout="$3"
+	local description="$4"
+	local log_file="$5"
+	local i=0
+
+	echo "waiting for $description readiness file $file"
+	while true; do
+		if [ -f "$file" ] && [ "$(cat "$file" 2> /dev/null)" != "" ]; then
+			break
+		fi
+		if ! kill -0 "$pid" 2>/dev/null; then
+			echo "ABORT! $description exited before writing readiness file $file"
+			if [ "$log_file" != "" ] && [ -f "$log_file" ]; then
+				echo "$description log follows:"
+				cat "$log_file"
+			fi
+			wait "$pid" 2>/dev/null || :
+			error_exit 1
+		fi
+		$TESTTOOL_DIR/msleep 100 # wait 100 milliseconds
+		((i++))
+		if test $i -gt "$timeout"; then
+			echo "ABORT! Timeout waiting for $description readiness file $file"
+			ls -l "$file" 2>/dev/null || :
+			ps -fp "$pid" || :
+			if [ "$log_file" != "" ] && [ -f "$log_file" ]; then
+				echo "$description log follows:"
+				cat "$log_file"
+			fi
+			error_exit 1
+		fi
+	done
+}
+
 # kafka special wait function: we wait for the output file in order
 # to ensure Kafka/Zookeeper is actually ready to go. This is NOT
 # a generic check function and must only used with those kafka tests
@@ -2224,18 +2262,27 @@ omhttp_start_server() {
     omhttp_server_logfile="${omhttp_work_dir}/omhttp_server.log"
     mkdir -p ${omhttp_work_dir}
 
-    server_args="-p $omhttp_server_port ${*:2}"
+    # https://github.com/Nordix/rsyslog/commit/605887466ddc025131a5749b1c77e42599ad85d5
+    omhttp_server_portfile="$RSYSLOG_DYNNAME.omhttp_server_lstnport.file"
+    # https://github.com/rsyslog/rsyslog/commit/2975a093adb4c3e2bb710903328923af0dd57be0
+    server_args="-p $omhttp_server_port ${*:2} --port-file $omhttp_server_portfile"
 
     timeout 30m $PYTHON ${omhttp_server_py} ${server_args} >> ${omhttp_server_logfile} 2>&1 &
-    if [ ! $? -eq 0 ]; then
-        echo "Failed to start omhttp test server."
-        rm -rf $omhttp_work_dir
-        error_exit 1
-    fi
-
     omhttp_server_pid=$!
     echo ${omhttp_server_pid} > ${omhttp_server_pidfile}
-    echo "Started omhttp test server with args ${server_args} with pid ${omhttp_server_pid}"
+
+    # https://github.com/Nordix/rsyslog/commit/605887466ddc025131a5749b1c77e42599ad85d5
+    # The Python omhttp helper writes the port file only after HTTPServer has
+    # bound the socket.  Under very high full-suite parallelism the helper can
+    # be runnable but starved for longer than the generic 40s start/stop wait,
+    # so keep the port-file readiness oracle but tie it to the helper process:
+    # fail immediately if it exits, otherwise allow a helper-specific startup
+    # window before treating it as a testbench failure.
+    wait_file_exists_for_process "$omhttp_server_portfile" "$omhttp_server_pid" \
+        "${OMHTTP_SERVER_STARTUP_TIMEOUT:-1200}" "omhttp test server" "$omhttp_server_logfile"
+    omhttp_server_lstnport="$(cat "$omhttp_server_portfile")"
+    printf '%s\n' "$omhttp_server_pid" > "$omhttp_server_pidfile"
+    echo "Started omhttp test server with args ${server_args} with pid ${omhttp_server_pid}, port ${omhttp_server_lstnport}"
 }
 
 omhttp_stop_server() {
