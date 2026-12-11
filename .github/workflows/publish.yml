@@ -133,6 +133,7 @@ jobs:
 
           mkdir -p dist
           mv "rsyslog-$PKG_VERSION.tar.gz" dist/
+          ( cd dist && sha256sum "rsyslog-$PKG_VERSION.tar.gz" > "rsyslog-$PKG_VERSION.tar.gz.sha256" )
           ls -l dist
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -156,6 +157,11 @@ jobs:
           name: dist
           path: dist/
 
+      - name: Verify checksum
+        run: |
+          cd dist
+          sha256sum -c ./*.tar.gz.sha256
+
       - name: Set up JFrog CLI
         uses: jfrog/setup-jfrog-cli@49e6499259d3300095fb184a0f6c137d1d56693b # v5.3.6
         env:
@@ -167,10 +173,41 @@ jobs:
           PKG_VERSION: ${{ needs.build.outputs.PKG_VERSION }}
           TARGET_DIR: ${{ needs.build.outputs.TARGET_DIR }}
         run: |
-          jf rt upload "*" \
+          jf rt upload "dist/*" \
             "allies/${TARGET_DIR}/" \
+            --flat=true \
             --build-name="rsyslog" \
             --build-number="${PKG_VERSION}" \
             --fail-no-op
 
           jf rt build-publish "rsyslog" "${PKG_VERSION}"
+
+  github-release-assets:
+    name: Attach assets to GitHub release
+    if: ${{ github.repository == 'Nordix/rsyslog' }}
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist/
+
+      - name: Verify checksum
+        run: |
+          cd dist
+          sha256sum -c ./*.tar.gz.sha256
+
+      - name: Upload tarball and checksum to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          gh release upload "$RELEASE_TAG" \
+            dist/*.tar.gz \
+            dist/*.tar.gz.sha256 \
+            --clobber
