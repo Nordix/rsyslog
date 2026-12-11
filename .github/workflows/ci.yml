@@ -1,0 +1,135 @@
+# Mirrored from the original rsyslog Travis to Actions migration,
+# https://github.com/rsyslog/rsyslog/commit/33330e0742796ea2a96d9641d0bfc9e00a57d79f#diff-3c38752d9d6e7ce6b76f0f695f56e82240e07f13f9056d173ecf625893c9146d,
+# which is the same era as this v8.2002.0-est branch.
+#
+# Differences from that upstream commit:
+#   - the dev-base Docker images from the same era are built and published
+#     separately by build-dev-containers.yml; this workflow pulls them from
+#     the Nordix Harbor registry instead of rebuilding them on every run.
+#   - RSYSLOG_STATSURL, upload of test results to build.rsyslog.com, is
+#     removed.
+#   - actions/checkout is pinned to a maintained version
+
+---
+name: CI runner
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+on:
+  pull_request:
+    branches: [v8.2002.0-*]
+
+  workflow_dispatch:
+    inputs:
+      force_image_build:
+        description: 'Rebuild and push the dev-base images even if they already exist on Harbor'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+env:
+  REGISTRY: registry.nordix.org
+  REGISTRY_NAMESPACE: allies
+
+jobs:
+  build_dev_containers:
+    uses: ./.github/workflows/build-dev-containers.yml
+    secrets: inherit
+    with:
+      force_rebuild: ${{ github.event_name == 'workflow_dispatch' && inputs.force_image_build || false }}
+
+  container_checks:
+    needs: build_dev_containers
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    strategy:
+      # When set to true, cancel all in-progress jobs if any matrix job fails.
+      fail-fast: false
+      matrix:
+        config: [centos_7, centos_8, debian_10, ubuntu_16, ubuntu_18_san, ubuntu_18_tsan, suse_leap_15_2]
+
+    steps:
+      - name: git checkout project
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: lower ASLR entropy for ThreadSanitizer
+        # sanitized binaries abort at startup ("cannot run C compiled
+        # programs" during configure) this fixes that
+        if: ${{ matrix.config == 'ubuntu_18_tsan' }}
+        run: sudo sysctl -w vm.mmap_rnd_bits=28
+
+      - name: run container CI pipeline
+        run: |
+          chmod -R go+rw .
+          export RSYSLOG_CONTAINER_UID="" # use default
+          export CFLAGS='-g'
+          export CC='gcc'
+          export USE_AUTO_DEBUG='off'
+          export CI_MAKE_OPT='-j20'
+          export CI_MAKE_CHECK_OPT='-j8'
+          export CI_CHECK_CMD='check'
+          case "${{ matrix.config }}" in
+          'centos_7')
+              # v8.2002.0-era image built in the step above
+              export RSYSLOG_DEV_CONTAINER="${REGISTRY}/${REGISTRY_NAMESPACE}/rsyslog_dev_base_centos:7"
+              export RSYSLOG_CONFIGURE_OPTIONS_EXTRA='--disable-elasticsearch-tests --disable-kafka-tests --disable-snmp-tests'
+              export CI_VALGRIND_SUPPRESSIONS='centos7.supp'
+              ;;
+          'centos_8')
+              export RSYSLOG_DEV_CONTAINER="${REGISTRY}/${REGISTRY_NAMESPACE}/rsyslog_dev_base_centos:8"
+              export RSYSLOG_CONFIGURE_OPTIONS_EXTRA='--disable-elasticsearch-tests --disable-kafka-tests --disable-snmp-tests'
+              ;;
+          'debian_10')
+              export RSYSLOG_DEV_CONTAINER="${REGISTRY}/${REGISTRY_NAMESPACE}/rsyslog_dev_base_debian:10"
+              export CI_VALGRIND_SUPPRESSIONS='centos7.supp'
+              export RSYSLOG_CONFIGURE_OPTIONS_EXTRA="--disable-elasticsearch-tests --disable-kafka-tests \
+                            --without-valgrind-testbench"
+              ;;
+          'suse_leap_15_2')
+              export RSYSLOG_DEV_CONTAINER="${REGISTRY}/${REGISTRY_NAMESPACE}/rsyslog_dev_base_suse:leap15.2"
+              export RSYSLOG_CONFIGURE_OPTIONS_EXTRA="--disable-elasticsearch-tests --disable-kafka-tests"
+              ;;
+          'ubuntu_16')
+              export RSYSLOG_DEV_CONTAINER="${REGISTRY}/${REGISTRY_NAMESPACE}/rsyslog_dev_base_ubuntu:16.04"
+              export RSYSLOG_CONFIGURE_OPTIONS_EXTRA="--disable-elasticsearch-tests --disable-kafka-tests \
+                        --disable-omrabbitmq"
+              ;;
+          'ubuntu_18_san')
+              export RSYSLOG_DEV_CONTAINER="${REGISTRY}/${REGISTRY_NAMESPACE}/rsyslog_dev_base_ubuntu:18.04"
+              export CC='clang'
+              export RSYSLOG_CONFIGURE_OPTIONS_EXTRA="--disable-elasticsearch-tests --enable-imfile-tests\
+                      --disable-libfaketime --without-valgrind-testbench --disable-valgrind"
+              export CFLAGS="-fstack-protector -D_FORTIFY_SOURCE=2 \
+                     -fsanitize=address,undefined,nullability,unsigned-integer-overflow \
+                     -fno-sanitize-recover=undefined,nullability,unsigned-integer-overflow \
+                     -g -O3 -fno-omit-frame-pointer -fno-color-diagnostics"
+              export LSAN_OPTIONS='detect_leaks=0'
+              export UBSAN_OPTIONS='print_stacktrace=1'
+              ;;
+          'ubuntu_18_tsan')
+              export RSYSLOG_DEV_CONTAINER="${REGISTRY}/${REGISTRY_NAMESPACE}/rsyslog_dev_base_ubuntu:18.04"
+              export CC='clang-8'
+              export CFLAGS="-g -fstack-protector -D_FORTIFY_SOURCE=2 -fsanitize=thread \
+                        -O0 -fno-omit-frame-pointer -fno-color-diagnostics"
+              export CI_SANITIZE_BLACKLIST='tests/tsan.supp'
+              export TSAN_OPTIONS='halt_on_error=1'
+              export ABORT_ALL_ON_TEST_FAIL='YES'
+              # impstats has known and OK races
+              # mmpstrucdata TEMPORARILY disabled because of a threading hang on shutdown
+              export RSYSLOG_CONFIGURE_OPTIONS_EXTRA="--disable-elasticsearch-tests --enable-imfile-tests \
+                        --disable-impstats --disable-kafka-tests --disable-mmpstrucdata \
+                        --disable-libfaketime --without-valgrind-testbench --disable-valgrind"
+              ;;
+          esac
+          # add a timeout
+          timeout --kill-after=1m 45m devtools/devcontainer.sh --rm devtools/run-ci.sh
+
+      - name: show error logs (if we errored)
+        if: ${{ failure() || cancelled() }}
+        run: |
+          devtools/gather-check-logs.sh
+          cat failed-tests.log

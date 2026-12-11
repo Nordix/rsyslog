@@ -1,0 +1,232 @@
+# container for rsyslog development
+# creates the build environment
+FROM	ubuntu:16.04
+# -------------------------------------------------------------------------
+# Nordix CI note (v8.2002.0 rebuild):
+# Removed clickhouse no appropriate version available (tests disabled by default)
+# Switched to archive.apache.org from broken www-us.apache.org
+# Pins the v8.2002.0-era python packages
+# Pins are the newest commit on the project's default branch at or before
+# 2020-07-10, matching the v8.2002.0 CI era
+# -------------------------------------------------------------------------
+ENV	DEBIAN_FRONTEND=noninteractive
+RUN 	apt-get update && \
+	apt-get upgrade -y
+RUN	apt-get install -y \
+	autoconf \
+	autoconf-archive \
+	automake \
+	autotools-dev \
+	bison \
+	clang \
+	curl \
+	default-jdk \
+	faketime \
+	flex \
+	gdb \
+	git \
+	libbson-dev \
+	libcurl4-gnutls-dev \
+	libdbd-mysql \
+	libdbi-dev \
+	libgcrypt11-dev \
+	libglib2.0-dev \
+	libgnutls28-dev \
+	libgrok1 libgrok-dev \
+	libhiredis-dev \
+	libkrb5-dev \
+	liblz4-dev \
+	libmaxminddb-dev \
+	libmongoc-dev \
+	libmysqlclient-dev \
+	libnet1-dev \
+	libpcap-dev \
+	libpq-dev \
+	librabbitmq-dev \
+	libsasl2-dev \
+	libsnmp-dev \
+	libssl-dev \
+	libsystemd-dev \
+	libtokyocabinet-dev \
+	libtool \
+	mysql-server \
+	net-tools \
+	pkg-config \
+	postgresql-client \
+	python-docutils \
+	python-pip \
+	python-software-properties \
+	software-properties-common \
+	sudo \
+	tcl-dev \
+	uuid-dev \
+	valgrind \
+	vim \
+	wget \
+	zlib1g-dev
+RUN     add-apt-repository ppa:adiscon/v8-stable -y && \
+	add-apt-repository ppa:qpid/released -y && \
+	add-apt-repository ppa:ubuntu-toolchain-r/test -y && \
+	wget -O - https://apt.llvm.org/llvm-snapshot.gpg.key| apt-key add -
+#echo "deb http://apt.llvm.org/xenial/ llvm-toolchain-xenial main" > /etc/apt/sources.list.d/llvm.list && \
+# note: ppa:ubuntu-toolchain-r/test is currently the best repo for gcc-7 we can find...
+
+
+RUN	apt-get update -y
+RUN	apt-get install -y \
+	libestr-dev \
+	librelp-dev \
+	libqpid-proton10-dev \
+	libsodium-dev \
+	libfastjson-dev \
+	liblogging-stdlog-dev \
+	gcc-7 \
+	libczmq-dev \
+	liblognorm-dev
+# note: the opensuse zeromq repo that used to supply czmq is gone, and its
+# modern replacement needs libnorm/libpgm packages that do not exist on ubuntu
+# 16.04 (xenial). xenial's own libczmq-dev (3.0.2) satisfies --enable-imczmq
+
+# xenial ships pip 8, which cannot build the current pysnmp/pysmi releases
+# (they are pyproject.toml-only, no setup.py). Pin the v8.2002.0-era versions.
+RUN	pip install pysnmp==4.4.12 pysmi==0.3.4 pyasn1==0.4.8
+
+WORKDIR	/home/devel
+VOLUME	/rsyslog
+RUN	groupadd rsyslog \
+	&& useradd -g rsyslog  -s /bin/bash rsyslog \
+	&& echo "rsyslog ALL=(ALL) NOPASSWD:ALL" >> /etc/sudoers \
+	&& echo "buildbot ALL=(ALL) NOPASSWD:ALL" >> /etc/sudoers
+# we need this for sudo to work...
+RUN	echo 'user1001:x:1001:1001::/home/rsyslog:/bin/bash' >> /etc/passwd && \
+	echo 'user1002:x:1002:1002::/home/rsyslog:/bin/bash' >> /etc/passwd && \
+	echo 'user1003:x:1003:1003::/home/rsyslog:/bin/bash' >> /etc/passwd && \
+	echo 'user1004:x:1004:1004::/home/rsyslog:/bin/bash' >> /etc/passwd && \
+	echo 'user1005:x:1005:1005::/home/rsyslog:/bin/bash' >> /etc/passwd && \
+	echo 'user1006:x:1006:1006::/home/rsyslog:/bin/bash' >> /etc/passwd && \
+	echo 'user1007:x:1007:1007::/home/rsyslog:/bin/bash' >> /etc/passwd && \
+	echo 'user1008:x:1008:1008::/home/rsyslog:/bin/bash' >> /etc/passwd && \
+	echo 'user1009:x:1009:1009::/home/rsyslog:/bin/bash' >> /etc/passwd && \
+	echo 'user1010:x:1010:1010::/home/rsyslog:/bin/bash' >> /etc/passwd && \
+	echo 'grp1001:x:1001:user1001' >> /etc/group && \
+	echo 'grp1002:x:1002:user1002' >> /etc/group && \
+	echo 'grp1003:x:1003:user1003' >> /etc/group && \
+	echo 'grp1004:x:1004:user1004' >> /etc/group && \
+	echo 'grp1005:x:1005:user1005' >> /etc/group && \
+	echo 'grp1006:x:1006:user1006' >> /etc/group && \
+	echo 'grp1007:x:1007:user1007' >> /etc/group && \
+	echo 'grp1008:x:1008:user1008' >> /etc/group && \
+	echo 'grp1009:x:1009:user1009' >> /etc/group && \
+	echo 'grp1010:x:1010:user1010' >> /etc/group && \
+	echo "user1001 ALL=(ALL) NOPASSWD:ALL" >> /etc/sudoers && \
+	echo "user1002 ALL=(ALL) NOPASSWD:ALL" >> /etc/sudoers && \
+	echo "user1003 ALL=(ALL) NOPASSWD:ALL" >> /etc/sudoers && \
+	echo "user1004 ALL=(ALL) NOPASSWD:ALL" >> /etc/sudoers && \
+	echo "user1005 ALL=(ALL) NOPASSWD:ALL" >> /etc/sudoers && \
+	echo "user1006 ALL=(ALL) NOPASSWD:ALL" >> /etc/sudoers && \
+	echo "user1007 ALL=(ALL) NOPASSWD:ALL" >> /etc/sudoers && \
+	echo "user1008 ALL=(ALL) NOPASSWD:ALL" >> /etc/sudoers && \
+	echo "user1009 ALL=(ALL) NOPASSWD:ALL" >> /etc/sudoers && \
+	echo "user1010 ALL=(ALL) NOPASSWD:ALL" >> /etc/sudoers
+ADD	setup-system.sh setup-system.sh
+ENV	PKG_CONFIG_PATH=/usr/local/lib/pkgconfig \
+	LD_LIBRARY_PATH=/usr/local/lib \
+	DEBIAN_FRONTEND=
+
+# Install any needed packages
+RUN	./setup-system.sh
+
+# create dependency cache
+RUN	mkdir /local_dep_cache && \
+	wget -nv https://artifacts.elastic.co/downloads/elasticsearch/elasticsearch-5.6.9.tar.gz -O /local_dep_cache/elasticsearch-5.6.9.tar.gz  && \
+	wget -nv https://artifacts.elastic.co/downloads/elasticsearch/elasticsearch-6.0.0.tar.gz -O /local_dep_cache/elasticsearch-6.0.0.tar.gz && \
+	wget -nv https://archive.apache.org/dist/zookeeper/zookeeper-3.4.14/zookeeper-3.4.14.tar.gz -O /local_dep_cache/zookeeper-3.4.14.tar.gz && \
+	wget -nv https://archive.apache.org/dist/kafka/2.5.0/kafka_2.12-2.5.0.tgz -O /local_dep_cache/kafka_2.12-2.5.0.tgz
+# tell tests which are the newester versions, so they can be checked without the need
+# to adjust test sources.
+#ENV	ELASTICSEARCH_NEWEST="elasticsearch-6.3.1.tar.gz"
+
+# next ENV is specifically for running scan-build - so we do not need to
+# change scripts if at a later time we can move on to a newer version
+ENV SCAN_BUILD=scan-build \
+    SCAN_BUILD_CC=clang-5.0
+
+ENV RSYSLOG_CONFIGURE_OPTIONS="\
+	--enable-elasticsearch \
+	--enable-elasticsearch-tests \
+	--enable-gnutls \
+	--enable-gssapi-krb5 \
+	--enable-imbatchreport \
+	--enable-imczmq \
+	--enable-imdiag \
+	--enable-imfile \
+	--enable-imhttp \
+	--enable-imjournal \
+	--enable-imkafka \
+	--enable-impcap \
+	--enable-improg \
+	--enable-impstats \
+	--enable-imptcp \
+	--enable-imtuxedoulog \
+	--enable-kafka-tests \
+	--disable-kmsg \
+	--enable-ksi-ls12 \
+	--enable-libdbi \
+	--enable-libfaketime \
+	--enable-libgcrypt \
+	--enable-mail \
+	--enable-mmanon \
+	--enable-mmaudit \
+	--enable-mmcapture \
+	--enable-mmcapture \
+	--enable-mmcount \
+	--enable-mmdarwin \
+	--enable-mmdblookup \
+	--enable-mmfields \
+	--enable-mmgrok \
+	--enable-mmjsonparse \
+	--enable-mmkubernetes \
+	--enable-mmnormalize \
+	--enable-mmpstrucdata \
+	--enable-mmrm1stspace \
+	--enable-mmsequence \
+	--enable-mmsnmptrapd \
+	--enable-mmutf8fix \
+	--enable-mysql \
+	--enable-omamqp1 \
+	--enable-omczmq \
+	--enable-omhiredis \
+	--enable-omhttp \
+	--enable-omhttp \
+	--enable-omhttpfs \
+	--enable-omjournal \
+	--enable-omkafka \
+	--enable-ommongodb \
+	--enable-omprog \
+	--enable-omrabbitmq \
+	--enable-omrelp-default-port=13515 \
+	--enable-omruleset \
+	--enable-omstdout \
+	--enable-omtcl \
+	--enable-omudpspoof \
+	--enable-omuxsock \
+	--enable-openssl \
+	--enable-pgsql \
+	--enable-pmaixforwardedfrom \
+	--enable-pmciscoios \
+	--enable-pmcisconames \
+	--enable-pmdb2diag \
+	--enable-pmlastmsg \
+	--enable-pmnormalize \
+	--enable-pmnull \
+	--enable-pmsnare \
+	--enable-relp \
+	--enable-snmp \
+	--enable-snmp-tests \
+	--enable-usertools \
+	--enable-valgrind \
+	\
+	--enable-testbench"
+
+WORKDIR /rsyslog
+USER rsyslog
