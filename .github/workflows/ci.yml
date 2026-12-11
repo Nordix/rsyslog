@@ -19,7 +19,7 @@ concurrency:
 
 on:
   pull_request:
-    branches: [v8.2002.0-est]
+    branches: [v8.2002.0-*]
 
   workflow_dispatch:
     inputs:
