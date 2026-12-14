@@ -1,8 +1,3 @@
-# Whissi "special build" of 2017-12 autoconf-archive:
-#wget --no-verbose http://build.rsyslog.com/CI/autoconf-archive_20170928-1adiscon1_all.deb
-#dpkg -i autoconf-archive_20170928-1adiscon1_all.deb
-#rm autoconf-archive_20170928-1adiscon1_all.deb
-
 # Now build some custom libraries for whom there are not packages
 mkdir helper-projects
 cd helper-projects

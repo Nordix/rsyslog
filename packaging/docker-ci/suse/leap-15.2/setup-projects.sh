@@ -1,8 +1,3 @@
-#export SUDO=
-#export PKG_CONFIG_PATH=/usr/local/lib/pkgconfig
-#export LD_LIBRARY_PATH=/usr/local/lib
-
-# end config settings
 export CI_HOME=`pwd`
 echo CI_HOME: $CI_HOME
 

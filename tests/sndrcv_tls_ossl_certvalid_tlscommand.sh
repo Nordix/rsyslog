@@ -2,9 +2,7 @@
 # This file is part of the rsyslog project, released under ASL 2.0
 . ${srcdir:=.}/diag.sh init
 # https://github.com/rsyslog/rsyslog/commit/9428a9f666576be566c43340cd2827ea7de7dc12
-# export RSYSLOG_DEBUG="debug nologfuncflow noprintmutexaction nostdout"
 # start up the instances
-# export RSYSLOG_DEBUGLOG="$RSYSLOG_DYNNAME.receiver.debuglog"
 generate_conf
 add_conf '
 global(	defaultNetstreamDriverCAFile="'$srcdir/tls-certs/ca.pem'"

@@ -92,7 +92,6 @@ RUN	yum -y install https://archives.fedoraproject.org/pub/archive/epel/7/x86_64/
 RUN	wget -O /etc/yum.repos.d/network:messaging:zeromq:git-stable.repo https://download.opensuse.org/repositories/network:messaging:zeromq:git-stable/CentOS_7/network:messaging:zeromq:git-stable.repo && \
 	yum -y install czmq-devel
 	# end of this RUN
-	#wget -O /etc/yum.repos.de/network:messaging:zeromq:git-stable.repo  https://download.opensuse.org/repositories/network:messaging:zeromq:git-stable/CentOS_6/network:messaging:zeromq:git-stable.repo && \
 RUN 	find / -name "pgm*"
 RUN	mkdir /usr/lib64/pgm-5.2
 RUN	mkdir /usr/lib64/pgm-5.2/include
@@ -112,7 +111,6 @@ RUN	mkdir /local_dep_cache && \
 	wget -nv https://archive.apache.org/dist/kafka/2.5.0/kafka_2.12-2.5.0.tgz -O /local_dep_cache/kafka_2.12-2.5.0.tgz
 # tell tests which are the newester versions, so they can be checked without the need
 # to adjust test sources.
-#ENV	ELASTICSEARCH_NEWEST="elasticsearch-6.3.1.tar.gz"
 
 WORKDIR /home/devel
 RUN	groupadd rsyslog \
@@ -285,12 +283,6 @@ RUN	cd helper-projects && \
 	&& cd .. \
 	&& rm -rf civetweb \
 	&& cd ..
-
-
-# next ENV is specifically for running scan-build - so we do not need to
-# change scripts if at a later time we can move on to a newer version
-#ENV SCAN_BUILD=scan-build \
-#    SCAN_BUILD_CC=clang-5.0
 
 ENV RSYSLOG_CONFIGURE_OPTIONS="\
 	--enable-elasticsearch \

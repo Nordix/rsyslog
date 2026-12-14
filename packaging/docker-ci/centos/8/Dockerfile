@@ -88,9 +88,6 @@ RUN	dnf -y install epel-release && \
 	libmaxminddb-devel \
 	mongo-c-driver \
 	mongo-c-driver-devel
-# czmq-devel \
-#	hiredis \
-#	hiredis-devel \
 	# end of this RUN
 # unfortunately, tcl-devel does not properly setup required bits in the environment
 # so we now try to do that. In case this does no longer work with a version, search
@@ -109,7 +106,6 @@ RUN	mkdir /local_dep_cache && \
 	wget -nv https://archive.apache.org/dist/kafka/2.5.0/kafka_2.12-2.5.0.tgz -O /local_dep_cache/kafka_2.12-2.5.0.tgz
 # tell tests which are the newester versions, so they can be checked without the need
 # to adjust test sources.
-#ENV	ELASTICSEARCH_NEWEST="elasticsearch-6.3.1.tar.gz"
 
 WORKDIR /home/devel
 RUN	groupadd rsyslog \
@@ -282,11 +278,6 @@ RUN	cd helper-projects && \
 	&& cd .. \
 	&& rm -rf civetweb \
 	&& cd ..
-
-# next ENV is specifically for running scan-build - so we do not need to
-# change scripts if at a later time we can move on to a newer version
-#ENV SCAN_BUILD=scan-build \
-#    SCAN_BUILD_CC=clang-5.0
 
 ENV RSYSLOG_CONFIGURE_OPTIONS="\
 	--enable-elasticsearch \

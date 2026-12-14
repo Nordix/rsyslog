@@ -135,7 +135,6 @@ RUN	mkdir /local_dep_cache && \
 	wget -nv https://archive.apache.org/dist/kafka/2.5.0/kafka_2.12-2.5.0.tgz -O /local_dep_cache/kafka_2.12-2.5.0.tgz
 # tell tests which are the newester versions, so they can be checked without the need
 # to adjust test sources.
-#ENV	ELASTICSEARCH_NEWEST="elasticsearch-6.3.1.tar.gz"
 
 # bump dependency version below to trigger a dependency rebuild
 # but not a full one (via --no-cache)
@@ -195,17 +194,6 @@ RUN	cd helper-projects && \
 # bump dependency version below to trigger a dependency rebuild
 # but not a full one (via --no-cache)
 ENV	RSYSLOG_DEP_VERSION=2018-07-22
-
-# libestr - currently, not needed, we use from offical repo (unlikely to change)
-#RUN	cd helper-projects && \
-#	git clone https://github.com/rsyslog/libestr.git && \
-#	cd libestr && \
-#	autoreconf -fi && ./configure --libdir=/usr/lib64 --prefix=/usr && \
-#	make -j4 && \
-#	make install && \
-#	cd .. && \
-#	rm -r libestr && \
-#	cd ..
 
 # liblogging v1.0.7
 RUN	cd helper-projects && \

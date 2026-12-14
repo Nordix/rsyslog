@@ -68,7 +68,6 @@ RUN     add-apt-repository ppa:adiscon/v8-stable -y && \
 	add-apt-repository ppa:qpid/released -y && \
 	add-apt-repository ppa:ubuntu-toolchain-r/test -y && \
 	wget -O - https://apt.llvm.org/llvm-snapshot.gpg.key| apt-key add -
-#echo "deb http://apt.llvm.org/xenial/ llvm-toolchain-xenial main" > /etc/apt/sources.list.d/llvm.list && \
 # note: ppa:ubuntu-toolchain-r/test is currently the best repo for gcc-7 we can find...
 
 
@@ -144,7 +143,6 @@ RUN	mkdir /local_dep_cache && \
 	wget -nv https://archive.apache.org/dist/kafka/2.5.0/kafka_2.12-2.5.0.tgz -O /local_dep_cache/kafka_2.12-2.5.0.tgz
 # tell tests which are the newester versions, so they can be checked without the need
 # to adjust test sources.
-#ENV	ELASTICSEARCH_NEWEST="elasticsearch-6.3.1.tar.gz"
 
 # next ENV is specifically for running scan-build - so we do not need to
 # change scripts if at a later time we can move on to a newer version

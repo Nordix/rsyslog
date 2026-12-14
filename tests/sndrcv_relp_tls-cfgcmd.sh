@@ -28,14 +28,14 @@ generate_conf 2
 # https://github.com/rsyslog/rsyslog/commit/b93a3dbe63091676831c38db0272908899f4def0
 add_conf '
 module(	load="../plugins/omrelp/.libs/omrelp" 
+	tls.tlslib="openssl")
+
+action(	type="omrelp" target="127.0.0.1" port="'$PORT_RCVR'" tls="on"
 	tls.tlscfgcmd="Protocol=ALL,-SSLv2,-SSLv3,-TLSv1.1,-TLSv1.2
 CipherString=DHE-RSA-AES256-SHA
 Protocol=ALL,-SSLv2,-SSLv3,-TLSv1.1,-TLSv1.2,-TLSv1.3
 MinProtocol=TLSv1.1
 MaxProtocol=TLSv1.1" )
-
-action(	type="omrelp" target="127.0.0.1" port="'$PORT_RCVR'" tls="on"
-	tls.tlscfgcmd="Protocol=-ALL,TLSv1.2" )
 ' 2
 startup 2
 

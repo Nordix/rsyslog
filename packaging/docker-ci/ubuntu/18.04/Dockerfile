@@ -79,10 +79,6 @@ RUN	apt-key adv --keyserver keyserver.ubuntu.com --recv E0C56BD4 && \
 	libfastjson-dev \
 	liblogging-stdlog-dev \
 	liblognorm-dev
-# 0mq (currently not needed, but we keep it in just in case)
-#RUN	echo "deb http://download.opensuse.org/repositories/network:/messaging:/zeromq:/git-draft/xUbuntu_18.04/ ./" > /etc/apt/sources.list.d/0mq.list && \
-#	wget -nv -O - http://download.opensuse.org/repositories/network:/messaging:/zeromq:/git-draft/xUbuntu_18.04/Release.key | apt-key add - && \
-#	echo "deb http://repo.yandex.ru/clickhouse/deb/stable/ main/" > /etc/apt/sources.list.d/clickhouse.list && \
 RUN	apt-get update -y && \
 	apt-get install -y  \
 	libczmq-dev \
@@ -110,7 +106,6 @@ RUN	mkdir /local_dep_cache && \
 
 # tell tests which are the newester versions, so they can be checked without the need
 # to adjust test sources.
-#ENV	ELASTICSEARCH_NEWEST="elasticsearch-6.3.1.tar.gz"
 
 
 WORKDIR	/home/devel

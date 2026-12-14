@@ -66,28 +66,11 @@ RUN	apt-get install -y \
 	vim \
 	wget \
 	zlib1g-dev
-#	libbson-dev
-#	libmaxminddb-dev 
-#	libmongoc-dev 
-#RUN     add-apt-repository ppa:adiscon/v8-stable -y && \
-#	add-apt-repository ppa:qpid/released -y && \
-#	add-apt-repository ppa:ubuntu-toolchain-r/test -y && \
-#	echo "deb http://apt.llvm.org/xenial/ llvm-toolchain-xenial-5.0 main" > /etc/apt/sources.list.d/llvm.list && \
-#	wget -O - https://apt.llvm.org/llvm-snapshot.gpg.key| apt-key add - && \
-#	echo "deb http://download.opensuse.org/repositories/network:/messaging:/zeromq:/git-draft/xUbuntu_16.04/ ./" > /etc/apt/sources.list.d/0mq.list && \
-#	wget -O - http://download.opensuse.org/repositories/network:/messaging:/zeromq:/git-draft/xUbuntu_16.04/Release.key | apt-key add -
-# note: ppa:ubuntu-toolchain-r/test is currently the best repo for gcc-7 we can find...
 
 RUN	apt-get update -y && \
 	apt-get install -y \
 	libestr-dev \
 	libsodium-dev
-#	clang-tools-5.0 
-#	libfastjson-dev 
-#	libczmq-dev 
-#	clang-5.0 
-#	gcc-7 
-#	libqpid-proton10-dev 
 
 WORKDIR	/home/devel
 RUN	groupadd rsyslog \
@@ -109,7 +92,6 @@ RUN	mkdir /local_dep_cache && \
 	wget -nv https://archive.apache.org/dist/kafka/2.2.0/kafka_2.12-2.2.0.tgz -O /local_dep_cache/kafka_2.12-2.2.0.tgz
 # tell tests which are the newester versions, so they can be checked without the need
 # to adjust test sources.
-#ENV	ELASTICSEARCH_NEWEST="elasticsearch-6.3.1.tar.gz"
 
 # bump dependency version below to trigger a dependency rebuild
 # but not a full one (via --no-cache)
@@ -139,47 +121,9 @@ RUN	cd helper-projects && \
 	rm -r libksi && \
 	cd ..
 
-#RUN	apt-get install -y \
-#	liblz4-dev
-
-# we need the latest librdkafka as there as always required updates
-#RUN	cd helper-projects && \
-#	git clone https://github.com/edenhill/librdkafka && \
-#	cd librdkafka && \
-#	(unset CFLAGS; ./configure --prefix=/usr --libdir=/usr/lib64 --CFLAGS="-g" ; make -j) && \
-#	make install && \
-#	cd .. && \
-# Note: we do NOT delete the source as we may need it to
-# uninstall (in case the user wants to go back to system-default)
-#	cd ..
-
-# libmongoc is unfortunately not available on openSuse - later?
-#RUN	cd helper-projects && \
-#	wget -nv https://github.com/mongodb/mongo-c-driver/releases/download/1.12.0/mongo-c-driver-1.12.0.tar.gz && \
-#	tar xzf mongo-c-driver-1.12.0.tar.gz && \
-#	cd mongo-c-driver-1.12.0 && \
-#	mkdir cmake-build && \
-#	cmake -DENABLE_AUTOMATIC_INIT_AND_CLEANUP=OFF && \
-#	make -j4 && \
-#	make install && \
-#	cd .. && \
-#	rm -r mongo-c-driver-1.12.0* && \
-#	cd ..
-
 # bump dependency version below to trigger a dependency rebuild
 # but not a full one (via --no-cache)
 ENV	RSYSLOG_DEP_VERSION=2018-09-16
-
-# libestr - currently, not needed, we use from offical repo (unlikely to change)
-#RUN	cd helper-projects && \
-#	git clone https://github.com/rsyslog/libestr.git && \
-#	cd libestr && \
-#	autoreconf -fi && ./configure --libdir=/usr/lib64 --prefix=/usr && \
-#	make -j4 && \
-#	make install && \
-#	cd .. && \
-#	rm -r libestr && \
-#	cd ..
 
 # liblogging v1.0.7
 RUN	cd helper-projects && \
