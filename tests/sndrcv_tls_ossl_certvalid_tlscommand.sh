@@ -1,6 +1,7 @@
 #!/bin/bash
 # This file is part of the rsyslog project, released under ASL 2.0
 . ${srcdir:=.}/diag.sh init
+# https://github.com/rsyslog/rsyslog/commit/9428a9f666576be566c43340cd2827ea7de7dc12
 # start up the instances
 generate_conf
 add_conf '
@@ -64,9 +65,17 @@ if [ $ret == 0 ]; then
 	echo "SKIP: OpenSSL Version too old"
 	skip_test
 else
-	# Kindly check for a failed session
-	content_check "SSL_ERROR_SSL"
-	content_check "OpenSSL Error Stack:"
+	# https://github.com/rsyslog/rsyslog/commit/9428a9f666576be566c43340cd2827ea7de7dc12
+	content_check --check-only "SSL_ERROR_SYSCALL"
+	ret=$?
+	if [ $ret == 0 ]; then
+		# Found SSL_ERROR_SYSCALL errorcode, no further check needed
+		exit_test
+	else
+		# Check for a SSL_ERROR_SSL error code
+		content_check "SSL_ERROR_SSL"
+		content_check "OpenSSL Error Stack:"
+	fi
 fi
 
 exit_test

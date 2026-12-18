@@ -188,7 +188,8 @@ finalize_it:
 static rsRetVal
 SetTlsVerifyDepth(nsd_t __attribute__((unused)) *pNsd, int verifyDepth)
 {
-	nsd_ptcp_t *pThis = (nsd_ptcp_t*) pNsd;
+	// https://github.com/rsyslog/rsyslog/commit/b0b6320c2a34bf46f3125c2145962ab8114a0091
+	nsd_ptcp_t __attribute__((unused)) *pThis = (nsd_ptcp_t*) pNsd;
 	DEFiRet;
 	ISOBJ_TYPE_assert((pThis), nsd_ptcp);
 	if (verifyDepth == 0) {

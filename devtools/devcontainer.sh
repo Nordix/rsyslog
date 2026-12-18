@@ -32,9 +32,14 @@ if [ -z "$RSYSLOG_DEV_CONTAINER" ]; then
 fi
 
 printf '/rsyslog is mapped to %s \n' "$RSYSLOG_HOME"
-printf 'pulling container...\n'
 printf 'user ids: %s:%s\n' $(id -u) $(id -g)
-docker pull $RSYSLOG_DEV_CONTAINER
+# Skip the registry pull when the image already exists locally (built from packaging/docker-ci)
+if docker image inspect "$RSYSLOG_DEV_CONTAINER" >/dev/null 2>&1; then
+	printf 'using local container image %s (skipping pull)\n' "$RSYSLOG_DEV_CONTAINER"
+else
+	printf 'pulling container...\n'
+	docker pull $RSYSLOG_DEV_CONTAINER
+fi
 docker run $ti $optrm $DOCKER_RUN_EXTRA_OPTS \
 	-u $(id -u):$(id -g) \
 	-e RSYSLOG_CONFIGURE_OPTIONS_EXTRA \
