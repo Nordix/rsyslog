@@ -390,6 +390,7 @@ TESTS +=  \
 	rscript_set_modify.sh \
 	rscript_unaffected_reset.sh \
 	rscript_replace_complex.sh \
+	rscript_replace-overlap.sh \
 	rscript_wrap2.sh \
 	rscript_wrap3.sh \
 	rscript_re_extract.sh \
@@ -2375,6 +2376,7 @@ EXTRA_DIST= \
 	rscript_hash64-vg.sh \
 	rscript_replace.sh \
 	rscript_replace_complex.sh \
+	rscript_replace-overlap.sh \
 	testsuites/complex_replace_input \
 	rscript_unaffected_reset.sh \
 	rscript_wrap2.sh \
